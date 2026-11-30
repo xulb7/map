@@ -24,7 +24,10 @@
     detectLagMs: 50,      // مللي ث — تأخر اكتشاف الخطوة (تنعيم + انتظار الذروة) يُعوَّض في العرض
     catchTauMs: 100,      // مللي ث — سرعة تصحيح النقطة المعروضة عند وصول الخطوة الحقيقية
     arrowSnap: true,      // أثناء المشي في ممر: السهم يميل لاتجاه الممر إذا قرب منه اتجاه الجوال (يلغي اهتزاز اليد)
-    arrowTau: 0.05        // ث — تنعيم دوران السهم
+    arrowTau: 0.05,       // ث — تنعيم دوران السهم
+    // ---- مشي حر قريب من الممرات (جديد) ----
+    freeWalk: true,       // true = النقطة تبدأ من مكان الباركود الحقيقي (يمين/يسار) وتمشي حرة قرب الممرات. false = السلوك القديم تماماً (ملصقة بالخط)
+    freeMaxR: 24          // أقصى بُعد (بكسل) تقدر النقطة تبتعد فيه عن خطوط الممرات
   }, window.PDR_CONFIG || {});
   const FLOOR_ALIAS = { Ground: 'الدور الأرضي', First: 'الدور الأول', Second: 'الدور الثاني' };
 
@@ -173,22 +176,38 @@
   let lastEdge = null, lastSg = 0;     // آخر ممر وجهة مشينا عليه (لتثبيت الخط المستقيم)
   function move(stride, g, b, hdg) {
     const th = (hdg == null ? mapHeadingFor(b) : hdg) * Math.PI / 180, h = { x: Math.sin(th), y: -Math.cos(th) };
+    // مشي حر: نحسب الحركة على نقطة الخط الأقرب (نفس المنطق القديم)، ثم نرجّع الإزاحة الجانبية (يمين/يسار) فوقها
+    const s0 = CFG.freeWalk ? snap(pos, g) : null;
+    const base = (s0 && s0.d <= CFG.freeMaxR) ? s0.pt : pos;
+    const lx = pos.x - base.x, ly = pos.y - base.y;
     let best = null;
     for (const e of g.edges) {
-      const q = proj(pos, e.a, e.b);
+      const q = proj(base, e.a, e.b);
       if (q.d > CFG.snapR) continue;
       const ux = (e.b.x - e.a.x) / e.w, uy = (e.b.y - e.a.y) / e.w;
       for (const sg of [1, -1]) {
         if (sg * (ux * h.x + uy * h.y) < CFG.minAlign) continue;
         const c = proj({ x: q.pt.x + sg * ux * stride, y: q.pt.y + sg * uy * stride }, e.a, e.b);
-        if (dist(c.pt, pos) > stride * 1.5) continue; // لا نقفز أكثر من خطوة واحدة
-        const gain = (c.pt.x - pos.x) * h.x + (c.pt.y - pos.y) * h.y;
+        if (dist(c.pt, base) > stride * 1.5) continue; // لا نقفز أكثر من خطوة واحدة
+        const gain = (c.pt.x - base.x) * h.x + (c.pt.y - base.y) * h.y;
         const score = gain + (e === lastEdge && sg === lastSg ? stride * 0.25 : 0); // استمرار المشي بنفس الممر أرجح
         if (!best || score > best.score) best = { gain, score, pt: c.pt, e, sg };
       }
     }
-    if (!best || best.gain < stride * 0.15) return false; // جدار أو نهاية ممر
-    pos = best.pt; lastEdge = best.e; lastSg = best.sg;
+    if (!best || best.gain < stride * 0.15) return CFG.freeWalk ? freeStep(stride, g, h) : false; // جدار أو نهاية ممر
+    pos = { x: best.pt.x + lx, y: best.pt.y + ly }; lastEdge = best.e; lastSg = best.sg;
+    return true;
+  }
+  // خطوة حرة بالاتجاه مباشرة (لما ما يكون فيه ممر موافق لاتجاهها)، مقيّدة بحد أقصى عن الممرات
+  function freeStep(stride, g, h) {
+    let np = { x: pos.x + h.x * stride, y: pos.y + h.y * stride };
+    const s = snap(np, g);
+    if (s && s.d > CFG.freeMaxR) {                   // وصلت الحد: تنزلق عليه بدل ما تطلع برا
+      const k = CFG.freeMaxR / s.d;
+      np = { x: s.pt.x + (np.x - s.pt.x) * k, y: s.pt.y + (np.y - s.pt.y) * k };
+    }
+    if (dist(np, pos) < stride * 0.15) return false; // جدار
+    pos = np; lastEdge = null;
     return true;
   }
 
@@ -241,7 +260,7 @@
     if (stepsEl) stepsEl.textContent = String(steps);
   }
 
-  let routeQueued = false;
+  let routeQueued = false, arrivedFor = null;
   function scheduleRoute() {
     if (routeQueued) return; routeQueued = true;
     requestAnimationFrame(() => setTimeout(() => { routeQueued = false; updateRoute(); }, 0));
@@ -254,13 +273,16 @@
     if (!s || t < 0) return;
     const path = shortestPath(s, t, g);
     if (!path) return;
+    if (CFG.freeWalk && dist(pos, s.pt) > 1) path.unshift({ x: pos.x, y: pos.y }); // الخط يبدأ من مكانها الفعلي
     document.getElementById('routePath').setAttribute('d', 'M ' + path.map(p => p.x + ' ' + p.y).join(' L '));
     let len = 0;
     for (let i = 1; i < path.length; i++) len += dist(path[i - 1], path[i]);
     const info = document.getElementById('infoText');
-    info.innerText = dist(pos, dest) <= CFG.arriveR
+    const arrived = dist(pos, dest) <= CFG.arriveR;
+    info.innerText = arrived
       ? 'وصلت إلى ' + dest.label
       : dest.label + ' — المتبقي تقريباً ' + Math.round(len / CFG.pxPerM) + ' م';
+    if (arrived && arrivedFor !== dest.label) { arrivedFor = dest.label; toast('وصلتي إلى ' + dest.label + ' ✓'); }
   }
 
   // اتجاه أول مقطع من المسار الأخضر (بدرجات الخريطة: 0 = أعلى، 90 = يمين)
@@ -319,7 +341,7 @@
 
   function setPos(x, y, b, f) {
     const s = snap({ x, y }, graphFor(b, f));
-    pos = s ? s.pt : { x, y };
+    pos = (s && !(CFG.freeWalk && s.d <= CFG.freeMaxR)) ? s.pt : { x, y };
     posCtx = { b, f };
     dpos = { x: pos.x, y: pos.y }; glide = null; lastEdge = null; hBuf.length = 0;
   }
@@ -352,7 +374,8 @@
       setPos(x, y, b, f);
       const h = parseFloat(p.get('h'));
       if (!isNaN(h)) { lockHeading(b, h); if (devHeading == null) pendingH = { b, h }; }
-      toast('تم تحديد موقعك');
+      toast('تم تحديد موقعك' + (tracking ? '' : ' — اضغطي 📍 لتفعيل التتبع') +
+        ((rr || dest) ? ' — امشي مع الخط الأخضر' : ' — ثم اختاري القاعة من القائمة'));
     }
     if (rr && rr.b === selectedBldg && rr.f === selectedFloor) {
       document.getElementById('roomDropdown').value = rr.room.id;
@@ -563,13 +586,14 @@
   window.renderBlueprint = function () { _render.apply(this, arguments); render(); };
 
   const _clear = window.clearNavigation;
-  window.clearNavigation = function () { dest = null; _clear.apply(this, arguments); };
+  window.clearNavigation = function () { dest = null; arrivedFor = null; _clear.apply(this, arguments); };
 
   const _hr = window.highlightAndRoute;
   window.highlightAndRoute = function () {
     _hr.apply(this, arguments);
     const id = document.getElementById('roomDropdown').value;
     const room = id && campusData[selectedBldg][selectedFloor].rooms.find(r => r.id === id);
+    arrivedFor = null;
     if (room) { const q = lastPoint(room); dest = { x: q[0], y: q[1], label: room.label.replace('\n', ' ') }; updateRoute(); }
     else dest = null;
   };
