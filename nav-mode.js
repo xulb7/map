@@ -51,6 +51,12 @@ body.nav-active .map-wrapper {
 }
 body.nav-active.nav-exit .map-wrapper { --nmk: 400%; }
 
+/* التنبيهات (التلميح الأخضر) تنزل تحت فوق زر التنقل بدل ما تغطي أزرار المبنى والدور */
+.pdr-toast { top: auto !important; bottom: calc(168px + env(safe-area-inset-bottom, 0px)); pointer-events: none; }
+
+/* زر "جدولي" يختفي أثناء التنقل حتى لا يغطي شريط المتبقي وزر الإنهاء */
+body.nav-active #sch-btn { display: none; }
+
 /* لا حدود ولا خلفية للوحة أثناء التنقل */
 body.nav-active .blueprint-board {
   background: transparent !important;
@@ -64,6 +70,8 @@ body.nav-active .blueprint-board {
 /* القاعات: تُخفَّف، والوجهة تبقى واضحة. النص يُرسم بعنصر وهمي يُعاد تدويره ليبقى مستقيماً */
 body.nav-active .room-node { font-size: 0; opacity: .5; transition: none; }
 body.nav-active .room-node.selected { opacity: 1; }
+body.nav-active .room-node .room-code,
+body.nav-active .room-node .room-name { display: none; }
 body.nav-active .room-node::after {
   content: attr(data-label);
   display: block;
@@ -72,6 +80,10 @@ body.nav-active .room-node::after {
   color: #fff;
   white-space: pre-line;
   text-align: center;
+  unicode-bidi: plaintext;
+  line-height: 1.15;
+  max-width: 100%;
+  word-break: break-word;
   transform: rotate(var(--ctr, 0deg));
 }
 
@@ -350,7 +362,10 @@ body.nav-active .nav-marker { display: block; }
     hf = st.devHeading == null ? (routeDir != null ? routeDir : 0) : PDR.heading();
     document.body.classList.remove('nav-exit');
     document.body.classList.add('nav-active');
-    board.querySelectorAll('.room-node').forEach(n => n.setAttribute('data-label', n.textContent));
+    board.querySelectorAll('.room-node').forEach(n => {
+      const c = n.querySelector('.room-code'), nm = n.querySelector('.room-name');
+      n.setAttribute('data-label', c ? c.textContent + (nm ? '\n' + nm.textContent : '') : n.textContent);
+    });
     clearInterval(routeTimer);
     routeTimer = setInterval(() => { if (mode === 'nav') routeDir = PDR.routeDirection(); }, 300);
     if (!raf) raf = requestAnimationFrame(frame);
