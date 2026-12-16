@@ -133,24 +133,5 @@
 
   <!-- عداد الزيارات (GoatCounter) -->
   <script data-goatcounter="https://masar-tvtc.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
-  <div id="visitCounter" style="position:fixed;top:15px;left:8px;z-index:5;padding:4px 10px;border-radius:999px;background:rgba(15,23,42,.65);color:#fff;font-size:12px;font-family:'Tajawal',sans-serif;pointer-events:none;display:none;">
-    👁️ عدد الزيارات: <span id="visitCount">...</span>
-  </div>
-  <script>
-  window.addEventListener('load', function () {
-    var CODE = 'masar-tvtc';
-    setTimeout(function () {
-      fetch('https://' + CODE + '.goatcounter.com/counter/TOTAL.json')
-        .then(function (r) { return r.json(); })
-        .then(function (d) {
-          if (d && d.count) {
-            document.getElementById('visitCount').textContent = d.count;
-            document.getElementById('visitCounter').style.display = 'block';
-          }
-        })
-        .catch(function () {});
-    }, 1500);
-  });
-  </script>
 </body>
 </html>
