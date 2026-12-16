@@ -130,5 +130,29 @@
 <script src="schedule.js"></script>
   <script src="guide.js" defer></script>
   <script src="assistant.js" defer></script>
+
+  <!-- عداد الزيارات (CounterAPI) - يحسب الجهاز مرة واحدة باليوم -->
+  <div id="visitCounter" style="position:fixed;bottom:8px;left:8px;z-index:5;padding:4px 10px;border-radius:999px;background:rgba(15,23,42,.65);color:#fff;font-size:12px;font-family:'Tajawal',sans-serif;pointer-events:none;display:none;">
+    👁️ عدد الزيارات: <span id="visitCount">...</span>
+  </div>
+  <script>
+  (function () {
+    var BASE = 'https://api.counterapi.dev/v1/xulb7-masar/visits';
+    var today = new Date().toISOString().slice(0, 10);
+    var last = null;
+    try { last = localStorage.getItem('masar_visit_day'); } catch (e) {}
+    var url = (last === today) ? BASE : BASE + '/up';
+    fetch(url)
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (d && typeof d.count === 'number') {
+          document.getElementById('visitCount').textContent = d.count.toLocaleString('en-US');
+          document.getElementById('visitCounter').style.display = 'block';
+          try { localStorage.setItem('masar_visit_day', today); } catch (e) {}
+        }
+      })
+      .catch(function () {});
+  })();
+  </script>
 </body>
 </html>
