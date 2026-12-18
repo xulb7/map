@@ -1,14 +1,26 @@
 /* الشريط السفلي: جدولي / المساعد / الدليل / المفتاح */
 (function () {
+  var legend;
+  // إغلاق أي نافذة/لوحة مفتوحة من الشريط السفلي قبل فتح غيرها
+  function closeAll(except) {
+    var m = document.getElementById('sch-modal');
+    if (except !== 'sch' && m && m.classList.contains('open')) m.classList.remove('open');
+    if (except !== 'ai' && window.MasarAssistant && document.querySelector('#masar-ai .mai-panel.mai-open')) {
+      try { window.MasarAssistant.close(); } catch (e) {}
+    }
+    if (except !== 'guide' && window.MasarGuide) { try { window.MasarGuide.close(); } catch (e) {} }
+    if (except !== 'legend' && legend) legend.style.display = 'none';
+  }
   function toggleAssistant() {
     if (!window.MasarAssistant) return;
     var open = document.querySelector('#masar-ai .mai-panel.mai-open');
-    if (open) window.MasarAssistant.close(); else window.MasarAssistant.open();
+    if (open) { window.MasarAssistant.close(); return; }
+    closeAll('ai');
+    window.MasarAssistant.open();
   }
-  function openSchedule() { var b = document.getElementById('sch-btn'); if (b) b.click(); }
-  function openGuide() { if (window.MasarGuide) window.MasarGuide.open(); }
+  function openSchedule() { closeAll('sch'); var b = document.getElementById('sch-btn'); if (b) b.click(); }
+  function openGuide() { closeAll('guide'); if (window.MasarGuide) window.MasarGuide.open(); }
 
-  var legend;
   function buildLegend() {
     legend = document.createElement('div');
     legend.id = 'legendModal';
@@ -24,7 +36,7 @@
         '<div class="lg-row"><span class="lg-sw"></span>قاعات تدريبية وباقي القاعات</div>' +
         '<div class="lg-sub">الأيقونات</div>' +
         '<div class="lg-icons">' +
-          '<span><i class="fa-solid fa-restroom"></i>دورة مياه</span>' +
+          '<span><i class="fa-solid fa-faucet"></i>دورة مياه</span>' +
           '<span><i class="fa-solid fa-mosque"></i>مصلى</span>' +
           '<span><i class="fa-solid fa-bolt"></i>غرفة كهرباء</span>' +
           '<span><i class="fa-solid fa-box"></i>مستودع / مخزن</span>' +
@@ -39,7 +51,7 @@
     legend.addEventListener('click', function (e) { if (e.target === legend) legend.style.display = 'none'; });
     legend.querySelector('.close-btn').onclick = function () { legend.style.display = 'none'; };
   }
-  function openLegend() { if (!legend) buildLegend(); legend.style.display = 'flex'; }
+  function openLegend() { closeAll('legend'); if (!legend) buildLegend(); legend.style.display = 'flex'; }
 
   function build() {
     if (document.getElementById('masarDock')) return;

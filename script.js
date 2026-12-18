@@ -588,7 +588,7 @@ function fitRoomText(node) {
 function roomCategory(name) {
   const n = name || '';
   const has = (...w) => w.some(x => n.includes(x));
-  if (has('دورة مياه'))  return { cat: 'cat-service', icon: 'fa-restroom' };
+  if (has('دورة مياه'))  return { cat: 'cat-service', icon: 'fa-faucet' };
   if (has('مصلى'))       return { cat: 'cat-service', icon: 'fa-mosque' };
   if (has('كهرباء'))     return { cat: 'cat-service', icon: 'fa-bolt' };
   if (has('مستودع', 'مخزن')) return { cat: 'cat-service', icon: 'fa-box' };
