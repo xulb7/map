@@ -514,3 +514,19 @@ button i{font-size:14px;width:16px;text-align:center}
 .lg-icons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; font-size: 12px; color: var(--text-main); }
 .lg-icons span { display: flex; align-items: center; gap: 8px; }
 .lg-icons i { width: 18px; text-align: center; color: var(--text-sub); }
+
+/* ===== الشريط السفلي في مساحة مستقلة تحت الخريطة (لا يغطيها) ===== */
+/* تغيير تنسيق الصفحة فقط: ارتفاع حاوية الخريطة ينقص بمقدار الشريط.
+   لوحة الخريطة نفسها (الأبعاد، الإحداثيات، المسارات، الوظائف) ما تغيّرت. */
+.map-wrapper {
+  height: calc(100vh - var(--dock-h));
+  height: calc(100dvh - var(--dock-h));
+}
+.dock {
+  background: #0f172a;
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+@media (max-width: 700px) {
+  .map-wrapper { height: calc(100dvh - var(--dock-h)); }
+  .zoom-controls { bottom: calc(var(--dock-h) + 84px); }
+}
