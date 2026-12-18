@@ -800,7 +800,7 @@ function openTrainers() {
       ${g.roomId ? `<span class="tr-office">مبنى ${g.bldg} · ${g.floor} · ${g.roomId}</span>` : ''}
       ${people}
       ${g.roomId ? `<button class="test-btn tr-go" onclick="goToTrainerOffice(${i})">
-        <i class="fas fa-location-arrow"></i> دلّني على المكتب
+        <i class="fa-solid fa-location-dot"></i> دلّني على المكتب
       </button>` : ''}`;
     list.appendChild(card);
   });

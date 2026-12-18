@@ -13,14 +13,14 @@
 
   <!-- أزرار التحكم بالتكبير والتصغير والسحب -->
   <div class="zoom-controls">
-    <button onclick="zoomIn()" title="تكبير"><i class="fas fa-plus"></i></button>
-    <button onclick="resetZoom()" title="إعادة ضبط"><i class="fas fa-compress-arrows-alt"></i></button>
-    <button onclick="zoomOut()" title="تصغير"><i class="fas fa-minus"></i></button>
+    <button onclick="zoomIn()" title="تكبير" aria-label="تكبير"><i class="fa-solid fa-plus"></i></button>
+    <button onclick="resetZoom()" title="إعادة ضبط" aria-label="إعادة ضبط"><i class="fa-solid fa-expand"></i></button>
+    <button onclick="zoomOut()" title="تصغير" aria-label="تصغير"><i class="fa-solid fa-minus"></i></button>
   </div>
 
   <!-- الشريط العلوي للتحكم -->
   <header class="top-controls" id="topControls">
-    <button class="toggle-btn" onclick="toggleHeader()" title="طوي/إظهار الشريط">
+    <button class="toggle-btn" onclick="toggleHeader()" title="طوي/إظهار الشريط" aria-label="طي الشريط">
       <i class="fas fa-chevron-up" id="toggleIcon"></i>
     </button>
     
@@ -30,8 +30,8 @@
 
     <!-- اختيارات المبنى -->
     <div class="btn-group">
-      <button id="bldg-A" class="tab-btn active" onclick="selectBuilding('A')">مبنى A</button>
-      <button id="bldg-B" class="tab-btn" onclick="selectBuilding('B')">مبنى B</button>
+      <button id="bldg-A" class="tab-btn active" onclick="selectBuilding('A')"><i class="fa-regular fa-building"></i> مبنى A</button>
+      <button id="bldg-B" class="tab-btn" onclick="selectBuilding('B')"><i class="fa-regular fa-building"></i> مبنى B</button>
     </div>
     <!-- اختيارات الأدوار -->
     <div class="btn-group" id="floorSelector"></div>
@@ -44,11 +44,11 @@
     </div>
 
     <button class="qr-btn" onclick="openQrModal()">
-      <i class="fas fa-qrcode"></i> الباركود
+      <i class="fa-solid fa-qrcode"></i> الباركود
     </button>
 
     <button class="qr-btn" onclick="openTrainers()">
-      <i class="fas fa-user-tie"></i> المدربات
+      <i class="fa-solid fa-chalkboard-user"></i> المدربات
     </button>
   </header>
 
@@ -75,7 +75,7 @@
   <!-- شريط التوجيه السفلي -->
   <div id="infoBanner" class="info-banner" style="display:none;">
     <span id="infoText">جاري التوجيه...</span>
-    <button onclick="clearNavigation()" class="clear-btn">إنهاء التوجيه</button>
+    <button onclick="clearNavigation()" class="clear-btn"><i class="fa-solid fa-route"></i> إنهاء التوجيه</button>
   </div>
 
   <!-- نافذة شرح وطريقة تطبيق الباركود -->
@@ -95,9 +95,9 @@
       </div>
 
       <div class="modal-actions">
-        <button onclick="PDR.scan()" class="test-btn">📷 مسح باركود لتحديد موقعي</button>
-        <button onclick="testQrScan('B', 'الدور الأرضي', 'B-G-11')" class="test-btn">تجربة مسح باركود القاعة B-G-11</button>
-        <button onclick="closeQrModal()" class="close-btn">إغلاق Window</button>
+        <button onclick="PDR.scan()" class="test-btn"><i class="fa-solid fa-camera"></i> مسح باركود لتحديد موقعي</button>
+        <button onclick="testQrScan('B', 'الدور الأرضي', 'B-G-11')" class="test-btn"><i class="fa-solid fa-qrcode"></i> تجربة مسح باركود القاعة B-G-11</button>
+        <button onclick="closeQrModal()" class="close-btn"><i class="fa-solid fa-xmark"></i> إغلاق</button>
       </div>
     </div>
   </div>
@@ -108,7 +108,7 @@
       <h3>المدربات</h3>
       <div id="trainersList" class="tr-list"></div>
       <div class="modal-actions">
-        <button onclick="closeTrainers()" class="close-btn">إغلاق</button>
+        <button onclick="closeTrainers()" class="close-btn"><i class="fa-solid fa-xmark"></i> إغلاق</button>
       </div>
     </div>
   </div>
