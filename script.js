@@ -254,6 +254,9 @@ let isDragging = false;
 const board = document.getElementById('blueprintBoard');
 const wrapper = document.getElementById('mapWrapper');
 
+// قفل الخريطة: بدون تكبير/تصغير/سحب من المستخدم (الخريطة تبقى مناسبة للشاشة). اجعلها false لإرجاع الحركة.
+const MAP_LOCKED = true;
+
 window.onload = function() {
   renderFloorsMenu();
   renderBlueprint();
@@ -276,6 +279,7 @@ function initPanZoom() {
   };
 
   wrapper.onpointerdown = function(e) {
+    if (MAP_LOCKED) return;
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pointers.size === 1) {
       startX = e.clientX - pointX;
@@ -337,6 +341,7 @@ function initPanZoom() {
   // التاتش باد: تحريك بإصبعين = تحريك الخريطة، وقرص (أو Ctrl + عجلة) = تكبير
   wrapper.onwheel = function(e) {
     e.preventDefault();
+    if (MAP_LOCKED) return;
     if (e.ctrlKey) {
       const p = local(e);
       zoomAt(p.x, p.y, Math.exp(-e.deltaY * 0.01));
@@ -377,10 +382,12 @@ function updateTransform() {
 }
 
 function zoomIn() {
+  if (MAP_LOCKED) return;
   zoomAt(wrapper.clientWidth / 2, wrapper.clientHeight / 2, 1.2);
 }
 
 function zoomOut() {
+  if (MAP_LOCKED) return;
   zoomAt(wrapper.clientWidth / 2, wrapper.clientHeight / 2, 1 / 1.2);
 }
 
