@@ -441,3 +441,13 @@ button i{font-size:14px;width:16px;text-align:center}
   .tab-btn{padding:0 12px}
   .zoom-controls button{width:46px;height:46px}
 }
+
+
+/* ===== ألوان هادئة حسب نوع القاعة + أيقونات المرافق ===== */
+.room-node.cat-lab     { background:#1b2a3d; border-color:#3f5f86; }
+.room-node.cat-office  { background:#272338; border-color:#5a4f82; }
+.room-node.cat-service { background:#17302c; border-color:#2f6b5e; }
+.room-node.cat-common  { background:#33291d; border-color:#7a6238; }
+.room-node.cat-lab:hover, .room-node.cat-office:hover,
+.room-node.cat-service:hover, .room-node.cat-common:hover { border-color:var(--primary-green); filter:brightness(1.25); }
+.room-icon { font-size:13px; opacity:.9; margin-bottom:1px; }

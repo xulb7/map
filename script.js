@@ -577,6 +577,24 @@ function fitRoomText(node) {
   }
 }
 
+// تصنيف القاعة حسب اسمها (لون هادئ + أيقونة للمرافق)
+function roomCategory(name) {
+  const n = name || '';
+  const has = (...w) => w.some(x => n.includes(x));
+  if (has('دورة مياه'))  return { cat: 'cat-service', icon: 'fa-restroom' };
+  if (has('مصلى'))       return { cat: 'cat-service', icon: 'fa-mosque' };
+  if (has('كهرباء'))     return { cat: 'cat-service', icon: 'fa-bolt' };
+  if (has('مستودع', 'مخزن')) return { cat: 'cat-service', icon: 'fa-box' };
+  if (has('المكتبة'))    return { cat: 'cat-common', icon: 'fa-book' };
+  if (has('ميني ماركت')) return { cat: 'cat-common', icon: 'fa-cart-shopping' };
+  if (has('الصالة الرياضية')) return { cat: 'cat-common', icon: 'fa-dumbbell' };
+  if (has('نادي', 'النادي')) return { cat: 'cat-common', icon: 'fa-users' };
+  if (has('معمل', 'ورشة')) return { cat: 'cat-lab', icon: '' };
+  if (has('مكتب', 'رئيسة', 'وكيل', 'مديرة', 'وحدة', 'سكرتارية', 'قسم', 'العميدة', 'انتظار', 'اجتماعات'))
+    return { cat: 'cat-office', icon: '' };
+  return { cat: '', icon: '' };
+}
+
 function renderBlueprint() {
   const svgCorridors = document.getElementById('corridorSvg');
   const roomsLayer = document.getElementById('roomsContainer');
@@ -590,8 +608,14 @@ function renderBlueprint() {
 
   currentData.rooms.forEach(room => {
     const node = document.createElement('div');
-    node.className = `room-node ${room.type || ''}`;
+    const rc = roomCategory(roomName(room));
+    node.className = `room-node ${room.type || rc.cat}`;
     node.id = `node-${room.id}`;
+    if (rc.icon) {
+      const ic = document.createElement('i');
+      ic.className = `fa-solid ${rc.icon} room-icon`;
+      node.appendChild(ic);
+    }
     const codeEl = document.createElement('span');
     codeEl.className = 'room-code';
     codeEl.innerText = roomCode(room);
