@@ -345,7 +345,7 @@ body.nav-active .nav-marker { display: block; }
     unlockAudio();
     if (!PDR.isTracking()) {
       // آيفون يشترط ضغطة مباشرة لطلب إذن الحركة/الاتجاه؛ البدء التلقائي ليس ضغطة
-      if (auto && needsSensorPermission()) toast('فعّل التتبع من زر الأدوات ليتبع الخريطة حركتك');
+      if (auto && needsSensorPermission()) toast('فعّل التتبع من زر الموقع ليتبع الخريطة حركتك');
       else PDR.toggleTracking();
     }
 

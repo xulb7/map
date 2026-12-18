@@ -460,8 +460,57 @@ button i{font-size:14px;width:16px;text-align:center}
 }
 
 
-/* ===== أزرار الخريطة كلها على اليمين (فوق بعض) والمساحة اليسرى نظيفة ===== */
-.zoom-controls { right: calc(22px + env(safe-area-inset-right, 0px)); bottom: 140px; }
-@media (max-width: 700px) {
-  .zoom-controls { right: calc(22px + env(safe-area-inset-right, 0px)); bottom: 140px; }
+/* ===== الشريط السفلي + مفتاح الخريطة ===== */
+:root { --dock-h: calc(62px + env(safe-area-inset-bottom, 0px)); }
+
+.dock {
+  position: fixed; left: 0; right: 0; bottom: 0; height: var(--dock-h); z-index: 125;
+  display: flex; justify-content: space-around; align-items: flex-start;
+  padding: 6px 8px env(safe-area-inset-bottom, 0px);
+  background: var(--panel-bg); border-top: 1px solid var(--border-color);
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
 }
+.dock button {
+  flex: 1; max-width: 130px; height: 50px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  background: transparent; border: none; border-radius: 10px;
+  color: var(--text-sub); font-family: inherit; font-size: 11px; font-weight: 700;
+  cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+  transition: background .18s, color .18s;
+}
+.dock button i { font-size: 18px; }
+.dock button:hover, .dock button:active { background: #1e293b; color: var(--primary-green); }
+.dock button:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--btn-ring); }
+
+/* الأزرار القديمة تُخفى (تُفتح من الشريط السفلي) */
+#sch-btn { display: none !important; }
+#masar-ai .mai-fab { display: none !important; }
+#masar-guide-btn { display: none !important; }
+#masar-ai .mai-panel { bottom: calc(var(--dock-h) + 10px) !important; }
+
+/* باقي العناصر ترتفع فوق الشريط */
+.info-banner { bottom: calc(var(--dock-h) + 10px); }
+.nav-start-btn { bottom: calc(var(--dock-h) + 98px) !important; }
+.pdr-toast { bottom: calc(var(--dock-h) + 160px) !important; }
+
+/* الزوم على اليسار فوق الشريط، واليمين فاضي */
+.zoom-controls { right: auto; left: 12px; bottom: calc(var(--dock-h) + 14px); }
+@media (max-width: 700px) {
+  .zoom-controls { right: auto; left: 12px; bottom: calc(var(--dock-h) + 14px); }
+  .info-banner { bottom: calc(var(--dock-h) + 10px); }
+}
+
+/* نافذة مفتاح الخريطة */
+.lg-box { max-height: 85vh; overflow-y: auto; text-align: right; }
+.lg-box h3 { text-align: center; margin-bottom: 8px; }
+.lg-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid #1e293b; font-size: 13px; }
+.lg-sw { width: 28px; height: 18px; border-radius: 4px; border: 1.5px solid #475569; background: #1e293b; flex: none; }
+.lg-sw.cat-lab     { background: #1b2a3d; border-color: #3f5f86; }
+.lg-sw.cat-office  { background: #272338; border-color: #5a4f82; }
+.lg-sw.cat-service { background: #17302c; border-color: #2f6b5e; }
+.lg-sw.cat-common  { background: #33291d; border-color: #7a6238; }
+.lg-sw.dean        { background: #1e3a8a; border-color: #2563eb; }
+.lg-sub { margin: 14px 0 6px; font-size: 12px; color: var(--text-sub); font-weight: 700; }
+.lg-icons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; font-size: 12px; color: var(--text-main); }
+.lg-icons span { display: flex; align-items: center; gap: 8px; }
+.lg-icons i { width: 18px; text-align: center; color: var(--text-sub); }
