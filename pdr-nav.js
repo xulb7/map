@@ -36,7 +36,7 @@
   let relHeading = null;   // اتجاه الجايرو (لا يتأثر بالمغناطيس) — مرجعه عشوائي لكنه ثابت أثناء التتبع
   const gyroOff = {};      // بعد المعايرة: فرق الجايرو عن اتجاه الخريطة لكل مبنى (في الذاكرة فقط، لا يُحفظ)
   let lastHint = 0;
-  let markerEl, arrowEl, stepsEl, trackBtn;
+  let markerEl, arrowEl, stepsEl, trackBtn, moreBtn;
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
   /* ---------- كاشف الخطوات (يعتمد على الزمن الفعلي لا على عدد العينات) ---------- */
@@ -243,7 +243,7 @@
   }
 
   function onStep(strideM) {
-    if (!pos || !posCtx) { hint('امسح QR (📷) لتحديد موقعك أولاً'); return; }
+    if (!pos || !posCtx) { hint('امسح QR لتحديد موقعك أولاً'); return; }
     if (devHeading == null && relHeading == null) { hint('بانتظار قراءة البوصلة… حرّك الجوال حركة رقم 8'); return; }
     steps++;
     // التتبع يستمر على دور/مبنى المستخدم حتى لو كان يتصفح خريطة غيره
@@ -374,7 +374,7 @@
       setPos(x, y, b, f);
       const h = parseFloat(p.get('h'));
       if (!isNaN(h)) { lockHeading(b, h); if (devHeading == null) pendingH = { b, h }; }
-      toast('تم تحديد موقعك' + (tracking ? '' : ' — اضغطي 📍 لتفعيل التتبع') +
+      toast('تم تحديد موقعك' + (tracking ? '' : ' — فعّلي التتبع من زر الأدوات') +
         ((rr || dest) ? ' — امشي مع الخط الأخضر' : ' — ثم اختاري القاعة من القائمة'));
     }
     if (rr && rr.b === selectedBldg && rr.f === selectedFloor) {
@@ -512,7 +512,7 @@
       removeEventListener('devicemotion', onMotion);
       removeEventListener('deviceorientation', onOri, true);
       removeEventListener('deviceorientationabsolute', onOri, true);
-      tracking = false; resetGyro(); trackBtn.classList.remove('on'); trackBtn.textContent = '📍'; trackBtn.title = 'تفعيل التتبع';
+      tracking = false; resetGyro(); trackBtn.classList.remove('on'); if (moreBtn) moreBtn.classList.remove('on'); trackBtn.innerHTML = '<i class="fa-solid fa-person-walking"></i>'; trackBtn.title = 'تفعيل التتبع';
       return;
     }
     try {
@@ -530,8 +530,8 @@
     addEventListener('devicemotion', onMotion);
     addEventListener('deviceorientation', onOri, true);
     addEventListener('deviceorientationabsolute', onOri, true);
-    tracking = true; trackBtn.classList.add('on'); trackBtn.textContent = '⏹'; trackBtn.title = 'إيقاف التتبع';
-    toast(pos ? 'ابدأ المشي' : 'امسح QR (📷) لتحديد موقعك أولاً');
+    tracking = true; trackBtn.classList.add('on'); if (moreBtn) moreBtn.classList.add('on'); trackBtn.innerHTML = '<i class="fa-solid fa-stop"></i>'; trackBtn.title = 'إيقاف التتبع';
+    toast(pos ? 'ابدأ المشي' : 'امسح QR لتحديد موقعك أولاً');
     setTimeout(() => { if (tracking && devHeading == null) toast('لا تصل قراءة البوصلة — تأكد من السماح بالحركة والاتجاه للمتصفح'); }, 3000);
   }
   // المعايرة: قف وواجه اتجاه المسار الأخضر (أو أعلى الخريطة إن لم يكن هناك مسار) ثم اضغط
@@ -557,21 +557,35 @@
   function buildUI() {
     const st = document.createElement('style');
     st.textContent =
-      '.pdr-bar{position:fixed;left:calc(6px + env(safe-area-inset-left,0px));top:50%;transform:translateY(-50%);z-index:115;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none}' +
+      '.pdr-bar{position:fixed;right:calc(22px + env(safe-area-inset-right,0px));bottom:284px;z-index:115;display:flex;flex-direction:column-reverse;gap:8px;align-items:center;pointer-events:none}' +
+      '.pdr-menu{display:none;flex-direction:column;gap:8px;align-items:center}' +
+      '.pdr-bar.open .pdr-menu{display:flex}' +
+      '@media (max-width:700px){.pdr-bar{bottom:266px}}' +
       '.pdr-bar>*{pointer-events:auto}' +
-      '.pdr-bar button{width:42px;height:42px;padding:0;display:flex;align-items:center;justify-content:center;font-size:18px;line-height:1;background:var(--panel-bg,#1e293b);border:1px solid var(--border-color,#334155);color:var(--text-main,#f1f5f9);border-radius:50%;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.4);opacity:.92;-webkit-tap-highlight-color:transparent}' +
+      '.pdr-bar button{width:44px;height:44px;padding:0;display:flex;align-items:center;justify-content:center;font-size:16px;line-height:1;background:var(--panel-bg,#1e293b);border:1px solid var(--border-color,#334155);color:var(--text-main,#f1f5f9);border-radius:12px;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.4);opacity:.92;-webkit-tap-highlight-color:transparent}' +
       '.pdr-bar button.on{background:var(--primary-green,#10b981);opacity:1}' +
       '.pdr-bar span{font-size:10px;color:var(--text-sub,#94a3b8);background:var(--panel-bg,#1e293b);border-radius:8px;padding:2px 6px;opacity:.92}' +
       '.pdr-toast{position:fixed;top:90px;left:50%;transform:translateX(-50%);z-index:400;background:var(--panel-bg,#1e293b);color:var(--text-main,#f1f5f9);border:1px solid var(--primary-green,#10b981);padding:8px 16px;border-radius:10px;font-size:12px;max-width:90vw;text-align:center}';
     document.head.appendChild(st);
     const bar = document.createElement('div');
     bar.className = 'pdr-bar';
-    bar.innerHTML = '<button id="pdrTrack" title="تفعيل التتبع" aria-label="تفعيل التتبع">📍</button><button id="pdrScan" title="مسح QR" aria-label="مسح QR">📷</button><button id="pdrCal" title="معايرة الاتجاه" aria-label="معايرة الاتجاه">🧭</button>';
+    bar.innerHTML = '<button id="pdrMore" title="أدوات الموقع" aria-label="أدوات الموقع" aria-expanded="false"><i class="fa-solid fa-location-crosshairs"></i></button>' +
+      '<div class="pdr-menu">' +
+      '<button id="pdrTrack" title="تفعيل التتبع" aria-label="تفعيل التتبع"><i class="fa-solid fa-person-walking"></i></button>' +
+      '<button id="pdrScan" title="مسح QR" aria-label="مسح QR"><i class="fa-solid fa-camera"></i></button>' +
+      '<button id="pdrCal" title="معايرة الاتجاه" aria-label="معايرة الاتجاه"><i class="fa-solid fa-compass"></i></button>' +
+      '</div>';
     document.body.appendChild(bar);
     trackBtn = bar.querySelector('#pdrTrack'); stepsEl = bar.querySelector('#pdrSteps');
     trackBtn.onclick = toggleTracking;
     bar.querySelector('#pdrScan').onclick = scanQr;
     bar.querySelector('#pdrCal').onclick = calibrate;
+    // زر واحد يفتح قائمة الأدوات (تتبع / مسح QR / معايرة)
+    moreBtn = bar.querySelector('#pdrMore');
+    const setMenu = open => { bar.classList.toggle('open', open); moreBtn.setAttribute('aria-expanded', open ? 'true' : 'false'); };
+    moreBtn.onclick = e => { e.stopPropagation(); setMenu(!bar.classList.contains('open')); };
+    bar.querySelectorAll('.pdr-menu button').forEach(b => b.addEventListener('click', () => setMenu(false)));
+    document.addEventListener('click', e => { if (!bar.contains(e.target)) setMenu(false); });
 
     markerEl = document.createElementNS(NS, 'g');
     markerEl.setAttribute('display', 'none');

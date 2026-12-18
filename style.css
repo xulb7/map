@@ -451,3 +451,17 @@ button i{font-size:14px;width:16px;text-align:center}
 .room-node.cat-lab:hover, .room-node.cat-office:hover,
 .room-node.cat-service:hover, .room-node.cat-common:hover { border-color:var(--primary-green); filter:brightness(1.25); }
 .room-icon { font-size:13px; opacity:.9; margin-bottom:1px; }
+
+/* ===== تخفيف أزرار الزوم على الجوال (السحب بإصبعين شغّال أصلاً) ===== */
+@media (max-width: 700px) {
+  .zoom-controls { opacity: .55; border-radius: 10px; transition: opacity .2s; }
+  .zoom-controls:active, .zoom-controls:hover { opacity: 1; }
+  .zoom-controls button { width: 38px; height: 38px; font-size: 13px; }
+}
+
+
+/* ===== أزرار الخريطة كلها على اليمين (فوق بعض) والمساحة اليسرى نظيفة ===== */
+.zoom-controls { right: calc(22px + env(safe-area-inset-right, 0px)); bottom: 140px; }
+@media (max-width: 700px) {
+  .zoom-controls { right: calc(22px + env(safe-area-inset-right, 0px)); bottom: 140px; }
+}

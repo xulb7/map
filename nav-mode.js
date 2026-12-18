@@ -340,12 +340,12 @@ body.nav-active .nav-marker { display: block; }
 
   function start(auto) {
     const st = PDR.state();
-    if (!st.pos || !PDR.matches()) { toast('امسح QR (📷) لتحديد موقعك على هذا الدور أولاً'); return; }
+    if (!st.pos || !PDR.matches()) { toast('امسح QR لتحديد موقعك على هذا الدور أولاً'); return; }
     if (!st.dest) { toast('اختر القاعة التي تريد الذهاب إليها أولاً'); return; }
     unlockAudio();
     if (!PDR.isTracking()) {
       // آيفون يشترط ضغطة مباشرة لطلب إذن الحركة/الاتجاه؛ البدء التلقائي ليس ضغطة
-      if (auto && needsSensorPermission()) toast('اضغط 📍 لتفعيل الاتجاه ليتبع الخريطة حركتك');
+      if (auto && needsSensorPermission()) toast('فعّل التتبع من زر الأدوات ليتبع الخريطة حركتك');
       else PDR.toggleTracking();
     }
 

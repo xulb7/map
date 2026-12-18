@@ -26,7 +26,7 @@
 
   // ---------- الواجهة ----------
   const btn = document.createElement('button');
-  btn.id = 'sch-btn'; btn.textContent = '📅 جدولي';
+  btn.id = 'sch-btn'; btn.innerHTML = '<i class="fa-solid fa-calendar-days"></i>'; btn.title = 'جدولي'; btn.setAttribute('aria-label', 'جدولي');
   const modal = document.createElement('div');
   modal.id = 'sch-modal';
   modal.innerHTML = `
@@ -54,7 +54,7 @@
   function render() {
     const list = load().sort((a, b) => a.day - b.day || a.time.localeCompare(b.time));
     $('sch-list').innerHTML = list.length ? list.map(x =>
-      `<li><span><b>${esc(x.name)}</b><small>${DAYS[x.day]} - ${x.time}${x.room ? ' - ' + esc(x.room) : ''}</small></span><button data-id="${x.id}" aria-label="حذف">🗑</button></li>`
+      `<li><span><b>${esc(x.name)}</b><small>${DAYS[x.day]} - ${x.time}${x.room ? ' - ' + esc(x.room) : ''}</small></span><button data-id="${x.id}" aria-label="حذف"><i class="fa-solid fa-trash-can"></i></button></li>`
     ).join('') : '<li>ما أضفتي أي محاضرة بعد</li>';
     const p = 'Notification' in window ? Notification.permission : 'unsupported';
     $('sch-status').textContent =
