@@ -1,82 +1,115 @@
-/* splash.js - كل شي في ملف واحد: splash الآيفون + شاشة تحميل مَسَار تتلاشى */
+/* splash.js - شاشة بداية مسار
+   ملف مستقل يستبدل splash.js القديم بنفس الاسم.
+   بعد ما تختفي الشاشة يطلق الحدث masar:splash-done اللي تنتظره الجولة (tour.js).
+*/
 (function () {
-  // ===== عدّل هنا =====
-  var BG_COLOR = "#0b1e3f";   // كحلي غامق
-  var TEXT = "مَسَار";
-  var TEXT_COLOR = "#ffffff";
-  var FONT_SIZE = 0.16;       // حجم الخط من عرض الشاشة
-  var SHOW_MS = 1800;         // مدة بقاء الشاشة بعد التحميل
-  var DEV_LABEL = "Developer";
-  var DEV_NAME = "Taif Saleh Alotaibi";
-  // ====================
+  'use strict';
 
-  // لون شريط الحالة
-  var meta = document.createElement("meta");
-  meta.name = "theme-color";
-  meta.content = BG_COLOR;
-  document.head.appendChild(meta);
+  var CONFIG = {
+    logo: 'icon-512.png',
+    name: 'مسار',
+    developerText: 'Developer: Taif Saleh Alotaibi',
+    duration: 2200,
+    fade: 350,
+    navy: '#0B2350',
+    green: '#0A3F2C',
+    mint: '#8FE0C0'
+  };
 
-  // ستايل الـ loader
-  var style = document.createElement("style");
-  style.textContent =
-    "html,body{background:" + BG_COLOR + ";margin:0}" +
-    "#masar-loader{position:fixed;inset:0;z-index:99999;background:" + BG_COLOR + ";" +
-    "color:" + TEXT_COLOR + ";display:flex;flex-direction:column;align-items:center;justify-content:center;" +
-    "font:bold " + (FONT_SIZE * 100) + "vw Tahoma,Arial,sans-serif;transition:opacity .8s ease}" +
-    "#masar-loader.hide{opacity:0;pointer-events:none}" +
-    "#masar-dev{margin-top:3vw;font:normal 3.6vw Tahoma,Arial,sans-serif;text-align:center;direction:ltr;" +
-    "opacity:0;animation:masarGlow 2.4s ease-in-out .5s infinite}" +
-    "#masar-dev span{display:block;letter-spacing:.08em;margin-top:1vw}" +
-    "@keyframes masarGlow{0%,100%{opacity:.25;text-shadow:none}" +
-    "50%{opacity:1;text-shadow:0 0 10px rgba(255,255,255,.85)}}";
-  document.head.appendChild(style);
+  var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  // الـ loader نفسه
-  var loader = document.createElement("div");
-  loader.id = "masar-loader";
+  function setThemeColor() {
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (!meta) {
+      meta = document.createElement('meta');
+      meta.setAttribute('name', 'theme-color');
+      document.head.appendChild(meta);
+    }
+    meta.setAttribute('content', CONFIG.navy);
+  }
 
-  var title = document.createElement("div");
-  title.textContent = TEXT;
-  loader.appendChild(title);
+  function injectCss() {
+    var css = [
+      '#masar-splash{position:fixed;inset:0;z-index:2147483600;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;',
+      'background:linear-gradient(160deg,' + CONFIG.navy + ' 0%,' + CONFIG.navy + ' 55%,' + CONFIG.green + ' 100%);',
+      'color:#fff;font-family:inherit;direction:rtl;text-align:center;transition:opacity ' + CONFIG.fade + 'ms ease;}',
+      '#masar-splash.out{opacity:0;}',
+      '#masar-splash *{box-sizing:border-box;}',
+      '#masar-splash img{width:112px;height:112px;border-radius:26px;display:block;}',
+      '#masar-splash .ms-name{font-size:46px;font-weight:700;line-height:1.2;margin:20px 0 0;}',
+      '#masar-splash .ms-dev{position:absolute;bottom:max(28px,env(safe-area-inset-bottom));left:0;right:0;direction:ltr;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:12px;letter-spacing:1.5px;color:rgba(255,255,255,.5);}',
+      '#masar-splash .ms-bar{position:absolute;bottom:max(84px,env(safe-area-inset-bottom));width:132px;height:3px;border-radius:2px;background:rgba(255,255,255,.14);overflow:hidden;}',
+      '#masar-splash .ms-bar i{display:block;height:100%;width:' + (reduceMotion ? '100%' : '0') + ';background:' + CONFIG.mint + ';border-radius:2px;}'
+    ].join('');
+    var s = document.createElement('style');
+    s.id = 'masar-splash-css';
+    s.textContent = css;
+    document.head.appendChild(s);
+  }
 
-  var dev = document.createElement("div");
-  dev.id = "masar-dev";
-  dev.textContent = DEV_LABEL;
-  var devName = document.createElement("span");
-  devName.textContent = DEV_NAME;
-  dev.appendChild(devName);
-  loader.appendChild(dev);
+  function build() {
+    var el = document.createElement('div');
+    el.id = 'masar-splash';
+    el.setAttribute('role', 'status');
+    el.setAttribute('aria-label', 'جاري تحميل مسار');
 
-  document.documentElement.appendChild(loader);
+    var img = document.createElement('img');
+    img.src = CONFIG.logo;
+    img.alt = '';
+    el.appendChild(img);
 
-  // التلاشي بعد التحميل
-  window.addEventListener("load", function () {
-    setTimeout(function () {
-      loader.classList.add("hide");
-      setTimeout(function () { loader.remove(); }, 900);
-    }, SHOW_MS);
-  });
+    var name = document.createElement('div');
+    name.className = 'ms-name';
+    name.textContent = CONFIG.name;
+    el.appendChild(name);
 
-  // splash الآيفون (صورة ثابتة)
-  var w = screen.width, h = screen.height, r = window.devicePixelRatio || 1;
-  var canvas = document.createElement("canvas");
-  canvas.width = w * r;
-  canvas.height = h * r;
-  var ctx = canvas.getContext("2d");
-  ctx.fillStyle = BG_COLOR;
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.fillStyle = TEXT_COLOR;
-  ctx.direction = "rtl";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.font = "bold " + Math.round(canvas.width * FONT_SIZE) + "px Tahoma, Arial, sans-serif";
-  ctx.fillText(TEXT, canvas.width / 2, canvas.height / 2);
+    var dev = document.createElement('div');
+    dev.className = 'ms-dev';
+    dev.textContent = CONFIG.developerText;
+    el.appendChild(dev);
 
-  var link = document.createElement("link");
-  link.rel = "apple-touch-startup-image";
-  link.media =
-    "screen and (device-width: " + w + "px) and (device-height: " + h + "px)" +
-    " and (-webkit-device-pixel-ratio: " + r + ") and (orientation: portrait)";
-  link.href = canvas.toDataURL("image/png");
-  document.head.appendChild(link);
+    var bar = document.createElement('div');
+    bar.className = 'ms-bar';
+    bar.appendChild(document.createElement('i'));
+    el.appendChild(bar);
+
+    document.body.appendChild(el);
+    return el;
+  }
+
+  function run() {
+    setThemeColor();
+    injectCss();
+    var el = build();
+    var fill = el.querySelector('.ms-bar i');
+    var done = false;
+
+    if (!reduceMotion) {
+      fill.style.transition = 'width ' + CONFIG.duration + 'ms linear';
+      requestAnimationFrame(function () {
+        requestAnimationFrame(function () { fill.style.width = '100%'; });
+      });
+    }
+
+    function finish() {
+      if (done) return;
+      done = true;
+      el.classList.add('out');
+      setTimeout(function () {
+        if (el.parentNode) el.parentNode.removeChild(el);
+        var css = document.getElementById('masar-splash-css');
+        if (css && css.parentNode) css.parentNode.removeChild(css);
+        try { document.dispatchEvent(new CustomEvent('masar:splash-done')); } catch (e) {}
+      }, reduceMotion ? 0 : CONFIG.fade);
+    }
+
+    el.addEventListener('click', finish);
+    setTimeout(finish, CONFIG.duration);
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', run);
+  } else {
+    run();
+  }
 })();
