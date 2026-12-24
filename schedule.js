@@ -19,7 +19,7 @@
     const l = document.createElement('link'); l.rel = 'manifest'; l.href = 'manifest.json'; document.head.appendChild(l);
   }
   if (!document.querySelector('meta[name=theme-color]')) {
-    const m = document.createElement('meta'); m.name = 'theme-color'; m.content = '#6a1b9a'; document.head.appendChild(m);
+    const m = document.createElement('meta'); m.name = 'theme-color'; m.content = '#050f26'; document.head.appendChild(m);
   }
   let installEvt = null;
   window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; render(); });
@@ -31,31 +31,77 @@
   modal.id = 'sch-modal';
   modal.innerHTML = `
     <div id="sch-box">
-      <h3>جدولي الدراسي</h3>
-      <div id="sch-form">
-        <input class="full" id="sch-name" placeholder="اسم المادة">
-        <select id="sch-day">${DAYS.map((d, i) => `<option value="${i}">${d}</option>`).join('')}</select>
-        <input id="sch-time" type="time">
-        <input class="full" id="sch-room" placeholder="القاعة (مثال: A-101) - اختياري">
-        <button class="sch-primary full" id="sch-add">إضافة محاضرة</button>
-      </div>
+      <div class="sch-head"><h3>جدولي الدراسي</h3><button id="sch-close" aria-label="إغلاق">✕</button></div>
+      <div id="sch-tabs">${DAYS.slice(0, 5).map((d, i) => `<button data-day="${i}">${d}</button>`).join('')}</div>
       <ul id="sch-list"></ul>
+      <button class="sch-primary" id="sch-open">+ إضافة محاضرة</button>
+      <div id="sch-form" hidden>
+        <label>المادة<input id="sch-name" list="sch-subjects" placeholder="اختاري أو اكتبي اسم المادة"></label>
+        <datalist id="sch-subjects"></datalist>
+        <label>الأيام</label>
+        <div class="sch-chips" id="sch-days">${DAYS.slice(0, 5).map((d, i) => `<button data-day="${i}">${d}</button>`).join('')}</div>
+        <label>الوقت</label>
+        <div class="sch-chips" id="sch-slots">
+          <button dir="ltr" data-s="07:30" data-e="09:10">7:30 - 9:10</button>
+          <button dir="ltr" data-s="09:15" data-e="12:35">9:15 - 12:35</button>
+          <button data-s="">وقت ثاني</button>
+        </div>
+        <input id="sch-time" type="time" aria-label="وقت البداية" hidden>
+        <label>القاعة (اختياري)<select id="sch-room"></select></label>
+        <button class="sch-primary" id="sch-add">حفظ</button>
+      </div>
       <div id="sch-status"></div>
       <div id="sch-actions">
-        <button class="sch-primary" id="sch-notif">تفعيل التنبيهات</button>
+        <button class="sch-ghost" id="sch-notif">تفعيل التنبيهات</button>
         <button class="sch-ghost" id="sch-install" style="display:none">تثبيت التطبيق</button>
-        <button class="sch-ghost" id="sch-close">إغلاق</button>
       </div>
     </div>`;
   document.body.appendChild(btn);
   document.body.appendChild(modal);
   const $ = id => modal.querySelector('#' + id);
 
+  const today = new Date().getDay();
+  let viewDay = today < 5 ? today : 0, slot = null;
+
+  // القاعات من بيانات الخريطة
+  function findRoom(id) {
+    if (typeof campusData === 'undefined') return null;
+    for (const b in campusData) for (const f in campusData[b]) {
+      const r = campusData[b][f].rooms.find(x => x.id === id);
+      if (r) return { b, floor: f, id };
+    }
+    return null;
+  }
+  function fillChoices() {
+    if (typeof campusData !== 'undefined' && !$('sch-room').options.length) {
+      $('sch-room').innerHTML = '<option value="">بدون قاعة</option>' + Object.keys(campusData).map(b =>
+        Object.keys(campusData[b]).map(f => `<optgroup label="مبنى ${b} - ${f}">` +
+          campusData[b][f].rooms.map(r => `<option value="${esc(r.id)}">${esc(r.id)}${roomName(r) ? ' - ' + esc(roomName(r)) : ''}</option>`).join('') +
+          '</optgroup>').join('')).join('');
+    }
+    const g = window.MASAR_GUIDE;
+    if (g && g.majors) {
+      const names = new Set(g.majors.flatMap(m => m.levels.flatMap(l => l.courses.map(c => c[1]))));
+      $('sch-subjects').innerHTML = [...names].map(n => `<option value="${esc(n)}">`).join('');
+    }
+  }
+  function goToRoom(o) {
+    modal.classList.remove('open');
+    selectBuilding(o.b);
+    selectedFloor = o.floor;
+    renderFloorsMenu();
+    renderBlueprint();
+    setTimeout(() => { document.getElementById('roomDropdown').value = o.id; highlightAndRoute(); }, 100);
+  }
+
   function render() {
-    const list = load().sort((a, b) => a.day - b.day || a.time.localeCompare(b.time));
+    const list = load().filter(x => x.day === viewDay).sort((a, b) => a.time.localeCompare(b.time));
+    modal.querySelectorAll('#sch-tabs button').forEach(b => b.classList.toggle('on', +b.dataset.day === viewDay));
     $('sch-list').innerHTML = list.length ? list.map(x =>
-      `<li><span><b>${esc(x.name)}</b><small>${DAYS[x.day]} - ${x.time}${x.room ? ' - ' + esc(x.room) : ''}</small></span><button data-id="${x.id}" aria-label="حذف"><i class="fa-solid fa-trash-can"></i></button></li>`
-    ).join('') : '<li>ما أضفتي أي محاضرة بعد</li>';
+      `<li><div class="sch-t">${x.time}${x.end ? '<br>' + x.end : ''}</div><div class="sch-m"><b>${esc(x.name)}</b>${x.room ? `<small>القاعة ${esc(x.room)}</small>` : ''}</div>` +
+      (findRoom(x.room) ? `<button class="sch-go" data-room="${esc(x.room)}">ودّيني</button>` : '') +
+      `<button class="sch-del" data-id="${x.id}" aria-label="حذف"><i class="fa-solid fa-trash-can"></i></button></li>`
+    ).join('') : '<li class="sch-empty">ما عندك محاضرات هذا اليوم</li>';
     const p = 'Notification' in window ? Notification.permission : 'unsupported';
     $('sch-status').textContent =
       p === 'granted' ? `التنبيهات مفعّلة (قبل المحاضرة بـ ${LEAD_MIN} دقايق). خلي الموقع مفتوح أو مثبّت.` :
@@ -69,16 +115,37 @@
   $('sch-close').onclick = () => modal.classList.remove('open');
   modal.addEventListener('click', e => { if (e.target === modal) modal.classList.remove('open'); });
 
+  const chips = sel => modal.querySelectorAll(sel + ' button');
+  $('sch-tabs').onclick = e => { if (e.target.dataset.day) { viewDay = +e.target.dataset.day; render(); } };
+  $('sch-open').onclick = () => {
+    fillChoices();
+    $('sch-form').hidden = !$('sch-form').hidden;
+    chips('#sch-days').forEach(b => b.classList.toggle('on', +b.dataset.day === viewDay));
+    if (!$('sch-form').hidden) $('sch-form').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  };
+  $('sch-days').onclick = e => { if (e.target.dataset.day) e.target.classList.toggle('on'); };
+  $('sch-slots').onclick = e => {
+    if (e.target.dataset.s === undefined) return;
+    slot = e.target.dataset;
+    chips('#sch-slots').forEach(b => b.classList.toggle('on', b === e.target));
+    $('sch-time').hidden = !!slot.s;
+  };
+
   $('sch-add').onclick = () => {
-    const name = $('sch-name').value.trim(), time = $('sch-time').value;
-    if (!name || !time) { alert('اكتبي اسم المادة والوقت'); return; }
+    const name = $('sch-name').value.trim(), time = slot && (slot.s || $('sch-time').value);
+    const days = [...chips('#sch-days')].filter(b => b.classList.contains('on')).map(b => +b.dataset.day);
+    if (!name || !time || !days.length) { alert('اكتبي المادة واختاري اليوم والوقت'); return; }
     const l = load();
-    l.push({ id: Date.now().toString(36), name, day: +$('sch-day').value, time, room: $('sch-room').value.trim() });
-    save(l); $('sch-name').value = ''; $('sch-room').value = ''; render();
+    days.forEach((day, i) => l.push({ id: Date.now().toString(36) + i, name, day, time, end: (slot.s && slot.e) || '', room: $('sch-room').value }));
+    save(l);
+    $('sch-name').value = ''; $('sch-form').hidden = true;
+    viewDay = days[0]; render();
   };
   $('sch-list').onclick = e => {
-    const id = e.target.dataset && e.target.dataset.id;
-    if (id) { save(load().filter(x => x.id !== id)); render(); }
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.room) { const o = findRoom(b.dataset.room); if (o) goToRoom(o); return; }
+    if (confirm('تحذفين المحاضرة؟')) { save(load().filter(x => x.id !== b.dataset.id)); render(); }
   };
   $('sch-notif').onclick = async () => {
     if (!('Notification' in window)) return render();
