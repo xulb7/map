@@ -44,7 +44,7 @@
     </div>
 
     <button class="qr-btn" onclick="openQrModal()" title="الباركود" aria-label="الباركود">
-      <i class="fa-solid fa-qrcode"></i> الباركود
+      <i class="fa-solid fa-location-dot"></i> أنا هنا
     </button>
 
     <button class="qr-btn" onclick="openTrainers()" title="المدربات" aria-label="المدربات">
@@ -86,17 +86,8 @@
         آلية العمل: يتم طباعة ملصق QR كود ولصقه عند بوابة كل مبنى أو عند السلالم. عند مسح الكود بكاميرا الجوال، يتم فتح الخريطة تلقائياً وتحديد موقعك الحالي على الخريطة، ثم تتبع حركتك أثناء المشي.
       </p>
 
-      <div class="qr-preview-box">
-        <div class="qr-card">
-          <h4>مثال: ملصق عند باب القاعة B-G-11</h4>
-          <img src="https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=https%3A%2F%2Fxulb7.github.io%2Fmap%2F%3Ffrom%3DB-G-11" alt="QR Example">
-          <code>?from=B-G-11</code>
-        </div>
-      </div>
-
       <div class="modal-actions">
         <button onclick="PDR.scan()" class="test-btn"><i class="fa-solid fa-camera"></i> مسح باركود لتحديد موقعي</button>
-        <button onclick="testQrScan('B', 'الدور الأرضي', 'B-G-11')" class="test-btn"><i class="fa-solid fa-qrcode"></i> تجربة مسح باركود القاعة B-G-11</button>
         <button onclick="closeQrModal()" class="close-btn"><i class="fa-solid fa-xmark"></i> إغلاق</button>
       </div>
     </div>
@@ -124,7 +115,7 @@
   </style>
 
   <script src="script.js?v=4"></script>
-  <script src="pdr-nav.js?v=6"></script>
+  <script src="pdr-nav.js?v=7"></script>
   <script src="nav-mode.js?v=2"></script>
   <script src="here.js?v=2"></script>
   <link rel="stylesheet" href="schedule.css">
