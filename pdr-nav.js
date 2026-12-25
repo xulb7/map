@@ -29,6 +29,9 @@
     freeWalk: true,       // true = النقطة تبدأ من مكان الباركود الحقيقي (يمين/يسار) وتمشي حرة قرب الممرات. false = السلوك القديم تماماً (ملصقة بالخط)
     wallGap: 5,           // أقل مسافة بين النقطة والجدار (بكسل)
     doorR: 4,             // هامش حول خطوط المسار يسمح بالمرور من الأبواب
+    autoCal: true,        // معايرة تلقائية: قفل الاتجاه على الجايرو وتصحيحه بالتدريج
+    autoCalTau: 30,       // ث — سرعة التصحيح البطيء من البوصلة
+    stillDeadDeg: 7,      // وأنتِ واقفة: السهم يتجاهل أي اهتزاز أقل من هذا (درجات)
     freeMaxR: 24          // أقصى بُعد (بكسل) للباركود عن الخط حتى يُقبل مكانه الحقيقي
   }, window.PDR_CONFIG || {});
   const FLOOR_ALIAS = { Ground: 'الدور الأرضي', First: 'الدور الأول', Second: 'الدور الثاني' };
@@ -287,7 +290,9 @@
     steps++;
     // التتبع يستمر على دور/مبنى المستخدم حتى لو كان يتصفح خريطة غيره
     const before = { x: pos.x, y: pos.y };
-    const moved = move((strideM || CFG.strideM) * CFG.pxPerM, graphFor(posCtx.b, posCtx.f), posCtx.b, stepHeading(posCtx.b));
+    const heading = stepHeading(posCtx.b);
+    const moved = move((strideM || CFG.strideM) * CFG.pxPerM, graphFor(posCtx.b, posCtx.f), posCtx.b, heading);
+    if (moved) corridorCalibrate(heading);
     if (moved) startGlide(before);
     else if (dpos && dist(dpos, pos) > 1) startGlide(null);     // جدار/نهاية ممر: أعد النقطة المعروضة للموقع الفعلي بنعومة
     if (matchesFloor()) {
@@ -369,7 +374,9 @@
       if (dH == null) dH = ht;
       else {
         const d = angDiff(ht, dH);
-        if (Math.abs(d) > 0.3) { dH = (dH + d * (1 - Math.exp(-dt / CFG.arrowTau)) + 360) % 360; busy = true; } else dH = ht;
+        const still = performance.now() - SD.lastStepT > 1500;
+        if (Math.abs(d) > (still ? CFG.stillDeadDeg : 0.3)) { dH = (dH + d * (1 - Math.exp(-dt / CFG.arrowTau)) + 360) % 360; busy = true; }
+        else if (!still) dH = ht;
       }
     }
     draw();
@@ -378,9 +385,19 @@
   function kick() { if (!raf) { lastFrame = performance.now(); raf = requestAnimationFrame(frame); } }
   function render() { draw(); kick(); }
 
-  function setPos(x, y, b, f) {
+  // أقرب نقطة مسموحة للمكان المضغوط (حتى 30 بكسل)
+  function nearWalkable(P, b, f) {
+    for (let r = 0; r <= 30; r += 2)
+      for (let a = 0; a < 360; a += r ? 15 : 360) {
+        const q = { x: P.x + r * Math.cos(a * Math.PI / 180), y: P.y + r * Math.sin(a * Math.PI / 180) };
+        if (walkable(q, b, f)) return q;
+      }
+    return null;
+  }
+  function setPos(x, y, b, f, tapped) {
     const s = snap({ x, y }, graphFor(b, f));
     pos = (s && !(CFG.freeWalk && s.d <= CFG.freeMaxR && walkable({ x, y }, b, f))) ? s.pt : { x, y };
+    if (tapped && CFG.freeWalk) pos = nearWalkable({ x, y }, b, f) || pos;
     posCtx = { b, f };
     dpos = { x: pos.x, y: pos.y }; glide = null; lastEdge = null; hBuf.length = 0;
   }
@@ -410,7 +427,7 @@
       selectBuilding(b); selectedFloor = f; renderFloorsMenu(); renderBlueprint();
     }
     if (hasStart) {
-      setPos(x, y, b, f);
+      setPos(x, y, b, f, p.has('tap'));
       const h = parseFloat(p.get('h'));
       if (!isNaN(h)) { lockHeading(b, h); if (devHeading == null) pendingH = { b, h }; }
       toast('تم تحديد موقعك' + (tracking ? '' : ' — فعّلي التتبع من زر الموقع') +
@@ -522,6 +539,34 @@
       onStep(strideFor(amp));
     }
   }
+  let calBuf = [], calT = 0;
+  function autoCalibrate() {
+    if (!CFG.autoCal || !posCtx || relHeading == null || devHeading == null) return;
+    const b = posCtx.b, now = performance.now();
+    const dt = Math.min(0.1, (now - calT) / 1000); calT = now;
+    const target = (relHeading - (devHeading - offsetFor(b)) + 720) % 360;
+    if (gyroOff[b] == null) {          // أول قفل: ننتظر قراءات ثابتة
+      calBuf.push(target);
+      if (calBuf.length < 30) return;
+      if (calBuf.every(v => Math.abs(angDiff(v, target)) < 10)) { gyroOff[b] = target; calBuf = []; }
+      else calBuf.shift();
+      return;
+    }
+    const err = angDiff(target, gyroOff[b]);
+    if (Math.abs(err) < 25)            // الفرق الكبير غالباً تشويش مغناطيسي فنتجاهله
+      gyroOff[b] = (gyroOff[b] + err * dt / CFG.autoCalTau + 360) % 360;
+  }
+  // وأنتِ تمشين بممر: لو اتجاهك قريب من اتجاه الممر نصحح الانحراف شوي شوي
+  function corridorCalibrate(heading) {
+    const b = posCtx.b;
+    if (!CFG.autoCal || gyroOff[b] == null) return;
+    const s = snap(pos, graphFor(b, posCtx.f));
+    if (!s || s.d > CFG.snapR || s.e.w < 40) return;
+    let ea = (Math.atan2(s.e.b.x - s.e.a.x, s.e.a.y - s.e.b.y) * 180 / Math.PI + 360) % 360;
+    if (Math.abs(angDiff(ea, heading)) > 90) ea = (ea + 180) % 360;
+    const d = angDiff(ea, heading);
+    if (Math.abs(d) < 25) gyroOff[b] = (gyroOff[b] - d * 0.1 + 360) % 360;
+  }
   function onOri(e) {
     const isAbs = e.type === 'deviceorientationabsolute' || e.absolute === true;
     // (أ) الجايرو: قراءة نسبية غير مغناطيسية → للتثبيت بعد المعايرة
@@ -540,6 +585,7 @@
       if (devHeading == null) gotHeading(h);
       else { const d = angDiff(h, devHeading); gotHeading((devHeading + d * (Math.abs(d) > 30 ? 0.7 : 0.25) + 360) % 360); }
     }
+    autoCalibrate();
     if (pos && posCtx) {                                          // سجل اتجاه الخريطة لحساب متوسطه عند كل خطوة
       const now = performance.now();
       hBuf.push({ t: now, h: mapHeadingFor(posCtx.b) });
@@ -566,7 +612,7 @@
       }
     } catch (e) { toast('تعذر طلب إذن المستشعرات (يلزم HTTPS)'); return; }
     resetGyro(); // مرجع الجايرو يبدأ من جديد مع كل تشغيل للتتبع → لازم معايرة جديدة
-    resetStepDetector(); hBuf.length = 0; dH = null;
+    resetStepDetector(); hBuf.length = 0; dH = null; calBuf = [];
     addEventListener('devicemotion', onMotion);
     addEventListener('deviceorientation', onOri, true);
     addEventListener('deviceorientationabsolute', onOri, true);

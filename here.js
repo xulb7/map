@@ -45,6 +45,20 @@
     PDR.applyParams(new URLSearchParams({ from: select.value }));
   };
 
+  // تحويل مكان الضغطة إلى إحداثيات الخريطة بقياس 3 نقاط مرجعية (يشتغل مع التكبير والسحب على آيفون)
+  function toMap(svg, cx, cy) {
+    const [o, u, v] = [[0, 0], [1000, 0], [0, 750]].map(([x, y]) => {
+      const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      c.setAttribute('cx', x); c.setAttribute('cy', y); c.setAttribute('r', 1); c.setAttribute('fill', 'none');
+      svg.appendChild(c);
+      const r = c.getBoundingClientRect(); c.remove();
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    });
+    const ax = u.x - o.x, ay = u.y - o.y, bx = v.x - o.x, by = v.y - o.y, det = ax * by - ay * bx;
+    const dx = cx - o.x, dy = cy - o.y;
+    return { x: 1000 * (dx * by - dy * bx) / det, y: 750 * (ax * dy - ay * dx) / det };
+  }
+
   /* ---------- الضغط على الخريطة ---------- */
   const map = document.getElementById('mapWrapper');
   let bar = null, down = null;
@@ -65,8 +79,8 @@
     e.stopPropagation(); e.preventDefault();
     if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 10) return;
     const svg = document.getElementById('navigationSvg');
-    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse());
+    const p = toMap(svg, e.clientX, e.clientY);
     stop();
-    PDR.applyParams(new URLSearchParams({ bldg: selectedBldg, floor: selectedFloor, x: p.x, y: p.y }));
+    PDR.applyParams(new URLSearchParams({ bldg: selectedBldg, floor: selectedFloor, x: p.x, y: p.y, tap: 1 }));
   }, true);
 })();
