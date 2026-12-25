@@ -10,7 +10,7 @@
     snapR: 12,            // نصف قطر البحث عن الممر
     minAlign: 0.35,       // أقل توافق بين اتجاه المشي واتجاه الممر
     stepMinMs: 320,       // أقل زمن بين خطوتين
-    stepThresh: 1.2,      // حساسية كشف الخطوة (م/ث²)
+    stepThresh: 1.8,      // حساسية كشف الخطوة (م/ث²)
     joinTol: 14,          // مسافة ربط الخطوط ببعض
     arriveR: 18,          // مسافة الوصول (بكسل)
     buildingNorth: { A: 0, B: 0 }, // اتجاه "أعلى الخريطة" بالنسبة للشمال (درجات) لكل مبنى
@@ -20,14 +20,16 @@
     maxRotRate: 400,      // °/ث — تجاهل "خطوات" ناتجة عن تدوير الجوال بقوة باليد
     headWinMs: 300,       // نافذة متوسط الاتجاه عند كل خطوة (تلغي اهتزاز اليد)
     glideFrac: 0.6,       // مدة انزلاق النقطة نحو الخطوة الجديدة كنسبة من زمن الخطوة (أقل = أسرع استجابة، أعلى = أنعم)
-    predictFrac: 0.8,     // تنبّؤ: تستمر النقطة بالتحرك بسرعتك المقدّرة بين الخطوات حتى هذه النسبة من زمن الخطوة (0 = بدون تنبّؤ)
+    predictFrac: 0,       // تنبّؤ: تستمر النقطة بالتحرك بسرعتك المقدّرة بين الخطوات حتى هذه النسبة من زمن الخطوة (0 = بدون تنبّؤ)
     detectLagMs: 50,      // مللي ث — تأخر اكتشاف الخطوة (تنعيم + انتظار الذروة) يُعوَّض في العرض
     catchTauMs: 100,      // مللي ث — سرعة تصحيح النقطة المعروضة عند وصول الخطوة الحقيقية
     arrowSnap: true,      // أثناء المشي في ممر: السهم يميل لاتجاه الممر إذا قرب منه اتجاه الجوال (يلغي اهتزاز اليد)
-    arrowTau: 0.05,       // ث — تنعيم دوران السهم
+    arrowTau: 0.25,       // ث — تنعيم دوران السهم
     // ---- مشي حر قريب من الممرات (جديد) ----
     freeWalk: true,       // true = النقطة تبدأ من مكان الباركود الحقيقي (يمين/يسار) وتمشي حرة قرب الممرات. false = السلوك القديم تماماً (ملصقة بالخط)
-    freeMaxR: 24          // أقصى بُعد (بكسل) تقدر النقطة تبتعد فيه عن خطوط الممرات
+    wallGap: 5,           // أقل مسافة بين النقطة والجدار (بكسل)
+    doorR: 4,             // هامش حول خطوط المسار يسمح بالمرور من الأبواب
+    freeMaxR: 24          // أقصى بُعد (بكسل) للباركود عن الخط حتى يُقبل مكانه الحقيقي
   }, window.PDR_CONFIG || {});
   const FLOOR_ALIAS = { Ground: 'الدور الأرضي', First: 'الدور الأول', Second: 'الدور الثاني' };
 
@@ -177,9 +179,8 @@
   function move(stride, g, b, hdg) {
     const th = (hdg == null ? mapHeadingFor(b) : hdg) * Math.PI / 180, h = { x: Math.sin(th), y: -Math.cos(th) };
     // مشي حر: نحسب الحركة على نقطة الخط الأقرب (نفس المنطق القديم)، ثم نرجّع الإزاحة الجانبية (يمين/يسار) فوقها
-    const s0 = CFG.freeWalk ? snap(pos, g) : null;
-    const base = (s0 && s0.d <= CFG.freeMaxR) ? s0.pt : pos;
-    const lx = pos.x - base.x, ly = pos.y - base.y;
+    if (CFG.freeWalk) return freeStep(stride, h);
+    const base = pos;
     let best = null;
     for (const e of g.edges) {
       const q = proj(base, e.a, e.b);
@@ -194,20 +195,58 @@
         if (!best || score > best.score) best = { gain, score, pt: c.pt, e, sg };
       }
     }
-    if (!best || best.gain < stride * 0.15) return CFG.freeWalk ? freeStep(stride, g, h) : false; // جدار أو نهاية ممر
-    pos = { x: best.pt.x + lx, y: best.pt.y + ly }; lastEdge = best.e; lastSg = best.sg;
+    if (!best || best.gain < stride * 0.15) return false; // جدار أو نهاية ممر
+    pos = { x: best.pt.x, y: best.pt.y }; lastEdge = best.e; lastSg = best.sg;
     return true;
   }
-  // خطوة حرة بالاتجاه مباشرة (لما ما يكون فيه ممر موافق لاتجاهها)، مقيّدة بحد أقصى عن الممرات
-  function freeStep(stride, g, h) {
-    let np = { x: pos.x + h.x * stride, y: pos.y + h.y * stride };
-    const s = snap(np, g);
-    if (s && s.d > CFG.freeMaxR) {                   // وصلت الحد: تنزلق عليه بدل ما تطلع برا
-      const k = CFG.freeMaxR / s.d;
-      np = { x: s.pt.x + (np.x - s.pt.x) * k, y: s.pt.y + (np.y - s.pt.y) * k };
+  /* ---------- المنطقة المسموح المشي فيها: مساحة الممرات بدون القاعات ---------- */
+  const areaCache = {};
+  function inPoly(p, v) {
+    let c = false;
+    for (let i = 0, j = v.length - 1; i < v.length; j = i++)
+      if ((v[i].y > p.y) !== (v[j].y > p.y) && p.x < (v[j].x - v[i].x) * (p.y - v[i].y) / (v[j].y - v[i].y) + v[i].x) c = !c;
+    return c;
+  }
+  const box = (x, y, w, h) => [{ x, y }, { x: x + w, y }, { x: x + w, y: y + h }, { x, y: y + h }];
+  function areaFor(b, f) {
+    const k = b + '|' + f;
+    if (areaCache[k]) return areaCache[k];
+    const fl = campusData[b][f], g = graphFor(b, f), tmp = document.createElement('div');
+    tmp.innerHTML = '<svg xmlns="' + NS + '">' + fl.corridorsSvg + '</svg>';
+    const shapes = [...tmp.querySelectorAll('rect,polygon')].filter(el => (el.getAttribute('fill') || '').toLowerCase() === '#0f172a').map(el =>
+      el.tagName.toLowerCase() === 'rect'
+        ? box(+el.getAttribute('x'), +el.getAttribute('y'), +el.getAttribute('width'), +el.getAttribute('height'))
+        : el.getAttribute('points').trim().split(/\s+/).map(q => { const [x, y] = q.split(',').map(Number); return { x, y }; }));
+    // الممر = الشكل اللي تمر فيه خطوط المسار (الفراغات الثانية ما تنحسب)
+    const samples = [];
+    g.edges.forEach(e => { for (let d = 0; d <= e.w; d += 6) samples.push({ x: e.a.x + (e.b.x - e.a.x) * d / e.w, y: e.a.y + (e.b.y - e.a.y) * d / e.w }); });
+    return (areaCache[k] = {
+      floor: shapes.filter(v => samples.filter(p => inPoly(p, v)).length >= 3),
+      rooms: fl.rooms.map(r => box(r.x, r.y, r.w, r.h))
+    });
+  }
+  function walkable(p, b, f) {
+    const s = snap(p, graphFor(b, f));
+    if (s && s.d <= CFG.doorR) return true;                       // على خط المسار (يشمل الأبواب)
+    const a = areaFor(b, f), m = CFG.wallGap;
+    return [[0, 0], [m, 0], [-m, 0], [0, m], [0, -m]].every(([dx, dy]) => {
+      const q = { x: p.x + dx, y: p.y + dy };
+      return a.floor.some(v => inPoly(q, v)) && !a.rooms.some(v => inPoly(q, v));
+    });
+  }
+  // خطوة حرة بالاتجاه: نتقدم على دفعات صغيرة، ولو قابلنا جدار ننزلق بمحاذاته
+  function freeStep(stride, h) {
+    const b = posCtx.b, f = posCtx.f, n = Math.max(1, Math.ceil(stride / 2)), d = stride / n;
+    const start = pos;
+    let p = pos;
+    for (let i = 0; i < n; i++) {
+      const next = [{ x: p.x + h.x * d, y: p.y + h.y * d }, { x: p.x + h.x * d, y: p.y }, { x: p.x, y: p.y + h.y * d }]
+        .find(q => dist(q, p) > 0.2 && walkable(q, b, f));
+      if (!next) break;
+      p = next;
     }
-    if (dist(np, pos) < stride * 0.15) return false; // جدار
-    pos = np; lastEdge = null;
+    if (dist(p, start) < stride * 0.15) return false; // جدار
+    pos = p; lastEdge = null;
     return true;
   }
 
@@ -341,7 +380,7 @@
 
   function setPos(x, y, b, f) {
     const s = snap({ x, y }, graphFor(b, f));
-    pos = (s && !(CFG.freeWalk && s.d <= CFG.freeMaxR)) ? s.pt : { x, y };
+    pos = (s && !(CFG.freeWalk && s.d <= CFG.freeMaxR && walkable({ x, y }, b, f))) ? s.pt : { x, y };
     posCtx = { b, f };
     dpos = { x: pos.x, y: pos.y }; glide = null; lastEdge = null; hBuf.length = 0;
   }
@@ -479,6 +518,7 @@
       const amp = SD.s1 - SD.vmin;
       if (SD.lastStepT && iv < 2000) SD.avgInt = clamp(SD.avgInt * 0.7 + clamp(iv, SD.avgInt * 0.6, SD.avgInt * 1.6) * 0.3, 250, 1000); // خطوة فائتة أو وقفة لا تشوّه المعدل
       SD.lastStepT = t; SD.armed = false; SD.vmin = s;
+      if (iv > 1600) return;                                   // هزة وحدة ما تحرك النقطة: ننتظر خطوة ثانية
       onStep(strideFor(amp));
     }
   }
